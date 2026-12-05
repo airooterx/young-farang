@@ -349,6 +349,7 @@ body {
 .footer-links a:hover { color: var(--green); }
 .footer-bottom { border-top-color: var(--line); color: #8293a8; }
 
+.policy-lead { color: var(--muted); }
 .policy-meta { color: #8294aa; }
 .policy-content { border-top-color: var(--line); }
 .policy-content section, .contact-guidance { border-bottom-color: var(--line); }
