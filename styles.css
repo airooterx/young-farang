@@ -300,6 +300,7 @@ body {
   box-shadow: 0 0 24px rgba(65, 245, 232, .1);
   animation: labelFloat 4.5s ease-in-out infinite;
 }
+.label-one { top: 62px; }
 .label-two { animation-delay: -2.2s; }
 .art-star { color: var(--coral); text-shadow: 0 0 14px rgba(255, 77, 196, .7); }
 .star-two { color: var(--green); text-shadow: 0 0 14px rgba(65, 245, 232, .7); }
@@ -383,4 +384,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .status-dot, .orbit-one, .orbit-two, .orb-core, .art-label { animation: none; }
+}
+@media (max-width: 650px) {
+  .label-one { top: 91px; }
 }
