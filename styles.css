@@ -389,3 +389,35 @@ body {
 @media (max-width: 650px) {
   .label-one { top: 91px; }
 }
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+}
+.catalog-status { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.subscription-card {
+  min-height: 285px;
+  display: flex;
+  flex-direction: column;
+  padding: 25px 24px;
+  background: linear-gradient(145deg, rgba(18, 30, 50, .92), rgba(10, 17, 31, .96));
+  border: 1px solid #243650;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+.subscription-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(65, 245, 232, .65);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .24), 0 0 24px rgba(65, 245, 232, .1);
+}
+.subscription-card h3 { color: var(--ink); font-size: 18px; margin: 0 0 10px; }
+.subscription-description { color: var(--muted); font-size: 12px; line-height: 1.75; }
+.subscription-price { color: var(--green); font-size: clamp(29px, 4vw, 40px); font-weight: 700; letter-spacing: -.05em; }
+.subscription-interval { color: #9aadc3; font: 11px Consolas, "Courier New", monospace; margin: -4px 0 0; }
+.subscription-form { margin-top: auto; padding-top: 24px; }
+.subscription-form .button { width: 100%; justify-content: space-between; cursor: pointer; font-family: inherit; }
+.subscription-form .button:disabled { cursor: wait; opacity: .75; }
+
+@media (prefers-reduced-motion: reduce) {
+  .subscription-card { transition: none; }
+}
