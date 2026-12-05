@@ -57,7 +57,7 @@ test("catalog returns active recurring prices from every Stripe page", async () 
     }
     return Response.json({ data: [price("price_beta", "Dynamic plan B", 5000)], has_more: false });
   }, () => listProducts({
-    env: { STRIPE_SECRET_KEY: "sk_test_example" },
+    env: { STRIPE_SECRET_KEY: "sk_live_example" },
     request: new Request("https://misslapa.ai/api/products"),
   }));
 
@@ -67,6 +67,20 @@ test("catalog returns active recurring prices from every Stripe page", async () 
     "Dynamic plan A",
     "Dynamic plan B",
   ]);
+});
+
+test("Live Mode endpoints reject test-mode credentials and session IDs", async () => {
+  const catalog = await listProducts({
+    env: { STRIPE_SECRET_KEY: "sk_test_example" },
+    request: new Request("https://misslapa.ai/api/products"),
+  });
+  const checkout = await getCheckoutSession({
+    env: { STRIPE_SECRET_KEY: "sk_live_example" },
+    request: new Request("https://misslapa.ai/api/checkout-session?session_id=cs_test_example"),
+  });
+
+  assert.equal(catalog.status, 503);
+  assert.equal(checkout.status, 400);
 });
 
 test("checkout validates the Stripe price and redirects to hosted Checkout", async () => {
@@ -84,9 +98,10 @@ test("checkout validates the Stripe price and redirects to hosted Checkout", asy
     assert.equal(body.get("line_items[0][price]"), "price_alpha");
     assert.equal(body.get("line_items[0][quantity]"), "1");
     assert.equal(body.get("submit_type"), "subscribe");
-    return Response.json({ url: "https://checkout.stripe.com/c/pay/cs_test_example" });
+    assert.equal(body.get("allow_promotion_codes"), "false");
+    return Response.json({ url: "https://checkout.stripe.com/c/pay/cs_live_example" });
   }, () => createCheckoutSession({
-    env: { STRIPE_SECRET_KEY: "sk_test_example" },
+    env: { STRIPE_SECRET_KEY: "sk_live_example" },
     request: new Request("https://misslapa.ai/create-checkout-session", {
       method: "POST",
       headers: { Origin: "https://misslapa.ai" },
@@ -95,7 +110,7 @@ test("checkout validates the Stripe price and redirects to hosted Checkout", asy
   }));
 
   assert.equal(response.status, 303);
-  assert.equal(response.headers.get("Location"), "https://checkout.stripe.com/c/pay/cs_test_example");
+  assert.equal(response.headers.get("Location"), "https://checkout.stripe.com/c/pay/cs_live_example");
 });
 
 test("checkout rejects invalid Price IDs and cross-origin requests", async () => {
@@ -104,7 +119,7 @@ test("checkout rejects invalid Price IDs and cross-origin requests", async () =>
     headers: { Origin: origin },
     body: new URLSearchParams({ price_id: priceId }),
   });
-  const env = { STRIPE_SECRET_KEY: "sk_test_example" };
+  const env = { STRIPE_SECRET_KEY: "sk_live_example" };
 
   const invalidPrice = await createCheckoutSession({
     env,
@@ -126,8 +141,8 @@ test("checkout status endpoint returns only the subscription payment state", asy
     payment_status: "paid",
     customer_email: "not-returned@example.test",
   }), () => getCheckoutSession({
-    env: { STRIPE_SECRET_KEY: "sk_test_example" },
-    request: new Request("https://misslapa.ai/api/checkout-session?session_id=cs_test_example"),
+    env: { STRIPE_SECRET_KEY: "sk_live_example" },
+    request: new Request("https://misslapa.ai/api/checkout-session?session_id=cs_live_example"),
   }));
 
   assert.equal(response.status, 200);
@@ -137,9 +152,9 @@ test("checkout status endpoint returns only the subscription payment state", asy
 test("webhook accepts valid signatures and rejects tampered or stale signatures", async () => {
   const secret = "whsec_example";
   const payload = JSON.stringify({
-    id: "evt_test_example",
+    id: "evt_live_example",
     type: "checkout.session.completed",
-    data: { object: { id: "cs_test_example" } },
+    data: { object: { id: "cs_live_example" } },
   });
   const signed = await signatureFor(payload, secret);
   assert.equal(await verifyStripeSignature(payload, signed.header, secret), true);

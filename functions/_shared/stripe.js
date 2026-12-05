@@ -19,7 +19,7 @@ export function jsonResponse(data, status = 200) {
 
 export function hasStripeSecret(env) {
   return typeof env.STRIPE_SECRET_KEY === "string" &&
-    /^(?:sk|rk)_(?:test|live)_/.test(env.STRIPE_SECRET_KEY);
+    /^(?:sk|rk)_live_/.test(env.STRIPE_SECRET_KEY);
 }
 
 export async function stripeRequest(secret, path, { method = "GET", body } = {}) {

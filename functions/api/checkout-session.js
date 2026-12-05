@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   const sessionId = new URL(request.url).searchParams.get("session_id");
-  if (!sessionId || !/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+  if (!sessionId || !/^cs_live_[A-Za-z0-9]+$/.test(sessionId)) {
     return jsonResponse({ error: "A valid Checkout Session is required." }, 400);
   }
 

@@ -57,14 +57,10 @@ export async function onRequestPost({ request, env }) {
       "line_items[0][quantity]": "1",
       billing_address_collection: "auto",
       payment_method_collection: "always",
-      allow_promotion_codes: "true",
+      allow_promotion_codes: "false",
       submit_type: "subscribe",
       integration_identifier: "hosted_web_0001",
       origin_context: "web",
-      "branding_settings[background_color]": "#ffffff",
-      "branding_settings[button_color]": "#0074d4",
-      "branding_settings[font_family]": "default",
-      "branding_settings[border_style]": "rounded",
     });
     const session = await stripeRequest(env.STRIPE_SECRET_KEY, "checkout/sessions", {
       method: "POST",
