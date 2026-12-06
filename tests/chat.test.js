@@ -167,7 +167,9 @@ test("chat endpoint validates input and proxies Mistral streaming responses", as
     assert.match(body.messages[0].content, /feminine-coded conversational voice/i);
     assert.match(body.messages[0].content, /emoji-only messages, emoticons, slang/i);
     assert.match(body.messages[0].content, /usually zero to two per reply/i);
+    assert.match(body.messages[0].content, /requested language's standard script/i);
     assert.match(body.messages[0].content, /romance or playful flirting/i);
+    assert.match(body.messages[0].content, /poetry idiomatic and grammatically natural/i);
     assert.match(body.messages[0].content, /strictly professional tone/i);
     assert.match(body.messages[0].content, /never encourage exclusivity or dependency/i);
     assert.match(body.messages[0].content, /if asked directly, accurately state that you use Mistral AI/i);
