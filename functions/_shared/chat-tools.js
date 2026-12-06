@@ -13,7 +13,7 @@ const DISALLOWED_HOST_SUFFIXES = [
   ".invalid",
   ".example",
 ];
-const MAX_FETCH_BYTES = 500_000;
+const MAX_FETCH_BYTES = 1_500_000;
 const MAX_PAGE_TEXT = 12_000;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -207,15 +207,48 @@ export function parseSearchResults(html) {
   return results;
 }
 
+async function searchWikipedia(query, fetchImpl) {
+  const searchUrl = new URL("https://en.wikipedia.org/w/api.php");
+  searchUrl.search = new URLSearchParams({
+    action: "query",
+    format: "json",
+    formatversion: "2",
+    list: "search",
+    srlimit: "5",
+    srsearch: query,
+    utf8: "1",
+  });
+
+  const response = await fetchImpl(searchUrl, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "MissLapaAI/1.0 (https://misslapa.ai; public search)",
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new ChatToolError("Public web search is temporarily unavailable.", 502);
+
+  const data = await response.json();
+  return (data.query?.search || []).flatMap((item) => {
+    if (typeof item.title !== "string" || typeof item.pageid !== "number") return [];
+    return [{
+      title: item.title,
+      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, "_"))}`,
+      snippet: stripTags(item.snippet || ""),
+    }];
+  });
+}
+
 export async function searchPublicWeb(query, fetchImpl = fetch) {
   const normalizedQuery = typeof query === "string" ? query.trim() : "";
   if (normalizedQuery.length < 2 || normalizedQuery.length > 200) {
     throw new ChatToolError("Enter a search query between 2 and 200 characters.");
   }
 
-  let response;
+  let results = [];
   try {
-    response = await fetchImpl(
+    const response = await fetchImpl(
       `https://html.duckduckgo.com/html/?q=${encodeURIComponent(normalizedQuery)}`,
       {
         headers: {
@@ -226,15 +259,25 @@ export async function searchPublicWeb(query, fetchImpl = fetch) {
         signal: AbortSignal.timeout(8_000),
       },
     );
-  } catch (error) {
-    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-      throw new ChatToolError("Web search took too long. Please try again.", 504);
+    if (response.ok) {
+      results = parseSearchResults(await readLimitedBody(response));
     }
-    throw new ChatToolError("Web search is temporarily unavailable.", 502);
+  } catch {
+    results = [];
   }
 
-  if (!response.ok) throw new ChatToolError("Web search is temporarily unavailable.", 502);
-  const results = parseSearchResults(await readLimitedBody(response));
+  if (results.length === 0) {
+    try {
+      results = await searchWikipedia(normalizedQuery, fetchImpl);
+    } catch (error) {
+      if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+        throw new ChatToolError("Web search took too long. Please try again.", 504);
+      }
+      if (error instanceof ChatToolError) throw error;
+      throw new ChatToolError("Web search is temporarily unavailable.", 502);
+    }
+  }
+
   if (results.length === 0) {
     throw new ChatToolError("No useful public search results were found. Try a different query.", 404);
   }

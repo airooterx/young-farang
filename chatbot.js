@@ -1,7 +1,17 @@
+import { marked } from "./vendor/marked.esm.js";
+
+class ChatDisplayError extends Error {}
+
 const launcher = document.querySelector("#chat-launcher");
 const panel = document.querySelector("#misslapa-chat");
 const closeButton = document.querySelector("#chat-close");
+const minimizeButton = document.querySelector("#chat-minimize");
 const newButton = document.querySelector("#chat-new");
+const drawerNewButton = document.querySelector("#chat-drawer-new");
+const drawerToggle = document.querySelector("#chat-menu-toggle");
+const drawerClose = document.querySelector("#chat-drawer-close");
+const drawer = document.querySelector("#chat-drawer");
+const drawerBackdrop = document.querySelector("#chat-drawer-backdrop");
 const messagesElement = document.querySelector("#chat-messages");
 const suggestions = document.querySelector("#chat-suggestions");
 const form = document.querySelector("#chat-form");
@@ -14,6 +24,12 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
   const history = [];
   let mode = "chat";
   let busy = false;
+  const sanitizer = window.DOMPurify;
+  const highlighter = window.hljs;
+
+  if (!sanitizer || !highlighter) {
+    console.error("Miss Lapa AI chat rendering libraries did not load.");
+  }
 
   function safeLink(destination) {
     try {
@@ -24,134 +40,75 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     }
   }
 
-  function appendInline(parent, text) {
-    const pattern = /(\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g;
-    let cursor = 0;
-
-    for (const match of text.matchAll(pattern)) {
-      parent.append(document.createTextNode(text.slice(cursor, match.index)));
-      const token = match[0];
-      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      let element;
-
-      if (linkMatch) {
-        const href = safeLink(linkMatch[2]);
-        if (!href) {
-          parent.append(document.createTextNode(token));
-          cursor = match.index + token.length;
-          continue;
-        }
-        element = document.createElement("a");
-        element.href = href;
-        element.target = "_blank";
-        element.rel = "noopener noreferrer";
-        element.textContent = linkMatch[1];
-      } else if (token.startsWith("`")) {
-        element = document.createElement("code");
-        element.textContent = token.slice(1, -1);
-      } else if (token.startsWith("**") || token.startsWith("__")) {
-        element = document.createElement("strong");
-        element.textContent = token.slice(2, -2);
-      } else {
-        element = document.createElement("em");
-        element.textContent = token.slice(1, -1);
-      }
-
-      parent.append(element);
-      cursor = match.index + token.length;
-    }
-
-    parent.append(document.createTextNode(text.slice(cursor)));
-  }
-
   function renderMarkdown(container, markdown) {
-    container.replaceChildren();
-    const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
-    let index = 0;
-
-    while (index < lines.length) {
-      const line = lines[index];
-      if (!line.trim()) {
-        index += 1;
-        continue;
-      }
-
-      const fence = line.match(/^\s*```([\w+-]*)\s*$/);
-      if (fence) {
-        const codeLines = [];
-        index += 1;
-        while (index < lines.length && !/^\s*```\s*$/.test(lines[index])) {
-          codeLines.push(lines[index]);
-          index += 1;
-        }
-        if (index < lines.length) index += 1;
-        const pre = document.createElement("pre");
-        const code = document.createElement("code");
-        if (fence[1]) code.className = `language-${fence[1]}`;
-        code.textContent = codeLines.join("\n");
-        pre.append(code);
-        container.append(pre);
-        continue;
-      }
-
-      const heading = line.match(/^(#{1,3})\s+(.+)$/);
-      if (heading) {
-        const element = document.createElement(`h${heading[1].length}`);
-        appendInline(element, heading[2]);
-        container.append(element);
-        index += 1;
-        continue;
-      }
-
-      if (/^\s*>\s?/.test(line)) {
-        const quote = document.createElement("blockquote");
-        while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
-          const paragraph = document.createElement("p");
-          appendInline(paragraph, lines[index].replace(/^\s*>\s?/, ""));
-          quote.append(paragraph);
-          index += 1;
-        }
-        container.append(quote);
-        continue;
-      }
-
-      const unordered = line.match(/^\s*[-*]\s+(.+)$/);
-      const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-      if (unordered || ordered) {
-        const list = document.createElement(unordered ? "ul" : "ol");
-        const matcher = unordered ? /^\s*[-*]\s+(.+)$/ : /^\s*\d+[.)]\s+(.+)$/;
-        while (index < lines.length) {
-          const itemMatch = lines[index].match(matcher);
-          if (!itemMatch) break;
-          const item = document.createElement("li");
-          appendInline(item, itemMatch[1]);
-          list.append(item);
-          index += 1;
-        }
-        container.append(list);
-        continue;
-      }
-
-      const paragraphLines = [];
-      while (
-        index < lines.length &&
-        lines[index].trim() &&
-        !/^\s*```/.test(lines[index]) &&
-        !/^(#{1,3})\s+/.test(lines[index]) &&
-        !/^\s*>/.test(lines[index]) &&
-        !/^\s*[-*]\s+/.test(lines[index]) &&
-        !/^\s*\d+[.)]\s+/.test(lines[index])
-      ) {
-        paragraphLines.push(lines[index]);
-        index += 1;
-      }
-      const paragraph = document.createElement("p");
-      paragraphLines.forEach((paragraphLine, lineIndex) => {
-        if (lineIndex) paragraph.append(document.createElement("br"));
-        appendInline(paragraph, paragraphLine);
-      });
-      container.append(paragraph);
+    if (!sanitizer || !highlighter) {
+      container.textContent = markdown;
+      return;
     }
+
+    const parsed = marked.parse(markdown, { gfm: true, breaks: false });
+    container.innerHTML = sanitizer.sanitize(parsed, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ["audio", "iframe", "img", "style", "video"],
+      FORBID_ATTR: ["style"],
+    });
+    container.dir = "auto";
+
+    container.querySelectorAll("a[href]").forEach((link) => {
+      const href = safeLink(link.href);
+      if (!href) {
+        link.replaceWith(document.createTextNode(link.textContent || ""));
+        return;
+      }
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    });
+
+    container.querySelectorAll("table").forEach((table) => {
+      const wrapper = document.createElement("div");
+      wrapper.className = "chat-table-scroll";
+      table.before(wrapper);
+      wrapper.append(table);
+    });
+
+    container.querySelectorAll("pre").forEach((pre) => {
+      const code = pre.querySelector("code");
+      if (!code) return;
+
+      const languageClass = [...code.classList].find((className) => className.startsWith("language-"));
+      const language = languageClass?.slice("language-".length) || "";
+      if (language && highlighter.getLanguage(language)) {
+        highlighter.highlightElement(code);
+      } else {
+        const unknownLanguages = [...code.classList].filter((className) => className.startsWith("language-"));
+        if (unknownLanguages.length) code.classList.remove(...unknownLanguages);
+        highlighter.highlightElement(code);
+      }
+
+      const block = document.createElement("div");
+      block.className = "chat-code-block";
+      const toolbar = document.createElement("div");
+      toolbar.className = "chat-code-toolbar";
+      const label = document.createElement("span");
+      label.textContent = language && highlighter.getLanguage(language) ? language : "Code";
+      const copy = document.createElement("button");
+      copy.className = "chat-code-copy";
+      copy.type = "button";
+      copy.textContent = "Copy code";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || "");
+          copy.textContent = "Copied";
+          window.setTimeout(() => { copy.textContent = "Copy code"; }, 1600);
+        } catch {
+          copy.textContent = "Copy unavailable";
+        }
+      });
+      toolbar.append(label, copy);
+      pre.before(block);
+      block.append(toolbar, pre);
+    });
   }
 
   function addWelcome() {
@@ -165,6 +122,7 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     wrap.className = "chat-bubble-wrap";
     const bubble = document.createElement("div");
     bubble.className = "chat-bubble";
+    bubble.dir = "auto";
     renderMarkdown(bubble, "Hi, I’m **Miss Lapa AI**. Ask me a question, get help with writing or code, or use the tools below to search the web and summarize a public webpage.");
     wrap.append(bubble);
     message.append(avatar, wrap);
@@ -186,6 +144,7 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     wrap.className = "chat-bubble-wrap";
     const bubble = document.createElement("div");
     bubble.className = "chat-bubble";
+    bubble.dir = "auto";
     if (text) renderMarkdown(bubble, text);
     wrap.append(bubble);
     message.append(wrap);
@@ -215,6 +174,36 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     messagesElement.scrollTop = messagesElement.scrollHeight;
   }
 
+  function setPanelOpen(open) {
+    panel.hidden = !open;
+    launcher.setAttribute("aria-expanded", String(open));
+    document.body.classList.toggle("chat-open", open);
+    if (open) {
+      updateMobileViewport();
+      input.focus();
+    } else {
+      setDrawerOpen(false);
+      launcher.focus();
+    }
+  }
+
+  function setDrawerOpen(open) {
+    if (!drawer || !drawerBackdrop || !drawerToggle) return;
+    drawer.hidden = !open;
+    drawerBackdrop.hidden = !open;
+    drawerToggle.setAttribute("aria-expanded", String(open));
+    drawerToggle.setAttribute("aria-label", open ? "Close conversation menu" : "Open conversation menu");
+    if (open) drawerNewButton?.focus();
+    else drawerToggle.focus();
+  }
+
+  function updateMobileViewport() {
+    if (!window.matchMedia("(max-width: 560px)").matches) return;
+    const viewport = window.visualViewport;
+    panel.style.setProperty("--chat-visual-height", `${viewport?.height || window.innerHeight}px`);
+    panel.style.setProperty("--chat-visual-offset", `${viewport?.offsetTop || 0}px`);
+  }
+
   function setMode(nextMode) {
     mode = nextMode;
     for (const button of toolButtons) {
@@ -236,7 +225,7 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
   }
 
   async function readStream(response, bubble) {
-    if (!response.body) throw new Error("The response stream was empty. Please try again.");
+    if (!response.body) throw new ChatDisplayError("Miss Lapa AI didn’t return a reply. Please try again.");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -252,9 +241,9 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
       try {
         event = JSON.parse(data);
       } catch {
-        throw new Error("Miss Lapa AI returned an unreadable response. Please try again.");
+        throw new ChatDisplayError("Miss Lapa AI couldn’t read that response. Please try again.");
       }
-      if (event.error) throw new Error("Miss Lapa AI was interrupted. Please try again.");
+      if (event.error) throw new ChatDisplayError("That reply was interrupted. Please try again.");
       const content = event.choices?.[0]?.delta?.content;
       if (typeof content === "string") answer += content;
       else if (Array.isArray(content)) {
@@ -278,7 +267,7 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
       reader.releaseLock();
     }
 
-    if (!answer.trim()) throw new Error("Miss Lapa AI did not return a response. Please try again.");
+    if (!answer.trim()) throw new ChatDisplayError("Miss Lapa AI didn’t return a reply. Please try again.");
     return answer;
   }
 
@@ -309,6 +298,7 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     input.disabled = true;
     sendButton.disabled = true;
     if (newButton) newButton.disabled = true;
+    if (drawerNewButton) drawerNewButton.disabled = true;
     for (const button of toolButtons) button.disabled = true;
 
     const assistant = addMessage("assistant");
@@ -317,20 +307,24 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     typing.setAttribute("aria-label", "Miss Lapa AI is thinking");
     for (let index = 0; index < 3; index += 1) typing.append(document.createElement("span"));
     assistant.bubble.append(typing);
+    let timeoutId;
 
     try {
       const outgoing = [
         ...history.slice(-10),
         { role: "user", content: visibleText },
       ];
+      const controller = new AbortController();
+      timeoutId = window.setTimeout(() => controller.abort(), 65_000);
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode, messages: outgoing, url }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Miss Lapa AI is temporarily unavailable. Please try again.");
+        throw new ChatDisplayError(error.error || "Miss Lapa AI is temporarily unavailable. Please try again.");
       }
 
       assistant.bubble.replaceChildren();
@@ -339,12 +333,18 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
       addCopyButton(assistant.wrap, answer);
     } catch (error) {
       assistant.bubble.classList.add("chat-error");
-      assistant.bubble.textContent = error.message || "Miss Lapa AI is temporarily unavailable. Please try again.";
+      assistant.bubble.textContent = error instanceof ChatDisplayError
+        ? error.message
+        : error?.name === "TimeoutError" || error?.name === "AbortError"
+          ? "This reply took too long. Please try again."
+          : "Miss Lapa AI couldn’t connect just now. Please try again.";
     } finally {
+      if (timeoutId) window.clearTimeout(timeoutId);
       busy = false;
       input.disabled = false;
       sendButton.disabled = false;
       if (newButton) newButton.disabled = false;
+      if (drawerNewButton) drawerNewButton.disabled = false;
       for (const button of toolButtons) button.disabled = false;
       input.value = "";
       input.focus();
@@ -354,18 +354,16 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
 
   launcher.addEventListener("click", () => {
     const open = panel.hidden;
-    panel.hidden = !open;
-    launcher.setAttribute("aria-expanded", String(open));
-    if (open) input.focus();
+    setPanelOpen(open);
   });
 
   closeButton?.addEventListener("click", () => {
-    panel.hidden = true;
-    launcher.setAttribute("aria-expanded", "false");
-    launcher.focus();
+    setPanelOpen(false);
   });
 
-  newButton?.addEventListener("click", () => {
+  minimizeButton?.addEventListener("click", () => setPanelOpen(false));
+
+  const startNewConversation = () => {
     history.length = 0;
     messagesElement.replaceChildren();
     addWelcome();
@@ -373,7 +371,14 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
     setMode("chat");
     input.value = "";
     input.focus();
-  });
+    setDrawerOpen(false);
+  };
+
+  newButton?.addEventListener("click", startNewConversation);
+  drawerNewButton?.addEventListener("click", startNewConversation);
+  drawerToggle?.addEventListener("click", () => setDrawerOpen(drawer?.hidden ?? false));
+  drawerClose?.addEventListener("click", () => setDrawerOpen(false));
+  drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
   toolButtons.forEach((button) => {
     button.addEventListener("click", () => setMode(button.dataset.chatMode));
@@ -399,13 +404,15 @@ if (launcher && panel && messagesElement && form && input && sendButton) {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !panel.hidden) {
-      panel.hidden = true;
-      launcher.setAttribute("aria-expanded", "false");
-      launcher.focus();
+    if (event.key === "Escape" && !panel.hidden && drawer && !drawer.hidden) {
+      setDrawerOpen(false);
+    } else if (event.key === "Escape" && !panel.hidden) {
+      setPanelOpen(false);
     }
   });
 
+  window.visualViewport?.addEventListener("resize", updateMobileViewport);
+  window.visualViewport?.addEventListener("scroll", updateMobileViewport);
   addWelcome();
   if (suggestions) suggestions.hidden = false;
 }

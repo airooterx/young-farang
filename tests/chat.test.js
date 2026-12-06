@@ -87,6 +87,15 @@ test("webpage fetching follows only safe redirects and extracts bounded readable
   );
 });
 
+test("webpage summaries accept documentation pages larger than 500 KB", async () => {
+  const html = `<title>Documentation</title><p>${"public text ".repeat(50_000)}</p>`;
+  const page = await fetchPublicPage("https://docs.example.com/guide", async () =>
+    new Response(html, { headers: { "Content-Type": "text/html" } }));
+
+  assert.equal(page.title, "Documentation");
+  assert.equal(page.text.length, 12_000);
+});
+
 test("public search parses and validates DuckDuckGo results", async () => {
   const html = '<div class="result"><a class="result__a" href="https://example.com/article">An article</a><a class="result__snippet">Useful summary</a></div>';
   const results = parseSearchResults(html);
@@ -100,6 +109,29 @@ test("public search parses and validates DuckDuckGo results", async () => {
     () => searchPublicWeb("  ", async () => new Response("")),
     (error) => error instanceof ChatToolError && error.status === 400,
   );
+});
+
+test("public search falls back to Wikipedia when DuckDuckGo is unavailable", async () => {
+  const requestedUrls = [];
+  const results = await searchPublicWeb("Mistral AI API", async (input) => {
+    const url = new URL(input);
+    requestedUrls.push(url.hostname);
+    if (url.hostname === "html.duckduckgo.com") {
+      return new Response("<title>DuckDuckGo</title>", { status: 202, headers: { "Content-Type": "text/html" } });
+    }
+    return Response.json({
+      query: {
+        search: [{ pageid: 42, title: "Mistral AI", snippet: "An <b>AI</b> company." }],
+      },
+    });
+  });
+
+  assert.deepEqual(requestedUrls, ["html.duckduckgo.com", "en.wikipedia.org"]);
+  assert.deepEqual(results, [{
+    title: "Mistral AI",
+    url: "https://en.wikipedia.org/wiki/Mistral_AI",
+    snippet: "An AI company.",
+  }]);
 });
 
 test("chat endpoint reports missing configuration and rejects cross-origin requests", async () => {
@@ -130,6 +162,9 @@ test("chat endpoint validates input and proxies Mistral streaming responses", as
     assert.equal(body.model, "ministral-3b-latest");
     assert.equal(body.stream, true);
     assert.equal(body.max_tokens, 600);
+    assert.match(body.messages[0].content, /reply in the same language as the latest user message/i);
+    assert.match(body.messages[0].content, /Miss Lapa AI/i);
+    assert.match(body.messages[0].content, /if asked directly about the provider, accurately state that the assistant uses Mistral AI/i);
     assert.equal(body.messages.at(-1).content, "Hello");
     return mockStreamResponse();
   }, () => chat({
@@ -140,6 +175,21 @@ test("chat endpoint validates input and proxies Mistral streaming responses", as
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /text\/event-stream/);
   assert.match(await response.text(), /Hello from Miss Lapa AI/);
+});
+
+test("chat endpoint masks upstream subscription failures", async () => {
+  const response = await withMockedFetch(async () => new Response(
+    JSON.stringify({ message: "You need a subscription to access this API." }),
+    { status: 402, headers: { "Content-Type": "application/json" } },
+  ), () => chat({
+    request: request({ messages: [{ role: "user", content: "Hello" }] }),
+    env: { MISTRAL_API_KEY: apiKey },
+  }));
+  const body = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.match(body.error, /temporarily unavailable/i);
+  assert.doesNotMatch(JSON.stringify(body), /subscription|Mistral API|ministral/i);
 });
 
 test("web search context is sent to Mistral without trusting page instructions", async () => {
