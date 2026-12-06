@@ -560,7 +560,7 @@ body {
 .chat-bubble p, .chat-bubble ul, .chat-bubble ol, .chat-bubble blockquote { margin: 0 0 8px; }
 .chat-bubble ul, .chat-bubble ol { padding-left: 20px; }
 .chat-bubble li + li { margin-top: 3px; }
-.chat-bubble h1, .chat-bubble h2, .chat-bubble h3 { margin: 2px 0 7px; color: #f0f8ff; font-size: 1.08em; letter-spacing: 0; }
+.chat-bubble h1, .chat-bubble h2, .chat-bubble h3, .chat-bubble h4, .chat-bubble h5, .chat-bubble h6 { margin: 2px 0 7px; color: #f0f8ff; font-size: 1.08em; letter-spacing: 0; }
 .chat-bubble a { color: #41f5e8; text-underline-offset: 3px; }
 .chat-bubble blockquote { padding-left: 9px; border-left: 2px solid #b965ff; color: #b4c5d8; }
 .chat-bubble code {
