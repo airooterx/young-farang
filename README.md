@@ -10,6 +10,7 @@ A lightweight, responsive static landing site for MISSLAPA AI.
 - `refund.html` — Refund and Cancellation Policy
 - `contact.html` — Contact information
 - `success.html` — Stripe Checkout return and status confirmation
+- The home page includes the Miss Lapa AI chat assistant.
 
 The site uses plain HTML, CSS, and JavaScript. No build step or runtime dependencies are required. To preview it locally, serve this directory with any static file server or open `index.html` in a browser.
 
@@ -22,6 +23,12 @@ Set the three values in the ignored root `.env` for local development. In Cloudf
 Register `https://misslapa.ai/api/webhook` in Stripe and subscribe it to `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `payment_intent.succeeded`, and `setup_intent.succeeded`. Configure the endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
 
 The webhook validates Stripe signatures and logs supported event IDs and types. This informational site has no user accounts or fulfillment system, so it does not provision access or maintain subscription state.
+
+## Miss Lapa AI chatbot
+
+The floating chatbot uses the Mistral chat completions API through the `/api/chat` Pages Function. Its API key is server-only and belongs in the ignored root `.env` as `MISTRAL_API_KEY`; configure the same value as an encrypted Cloudflare Pages secret. The chatbot uses the cost-efficient `ministral-3b-latest` model, streams responses, and keeps conversation history in the current page session only.
+
+The assistant supports general Q&A, writing, translation, summarization, basic coding, calculations, public web search, and public webpage summaries. Search uses DuckDuckGo's public HTML results. Webpage fetching accepts public HTTP/HTTPS pages only, blocks IP-literal and local hosts, checks redirects, and caps response size. Requests are limited to four per minute and 24 per day per client IP, with message, history, and output-size limits. Rate-limit counters are in memory per Pages Function isolate; they are best-effort limits, not a global usage quota.
 
 ## Deployment
 

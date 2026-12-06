@@ -146,5 +146,53 @@
       <span>Thoughtful technology. Human perspective.</span>
     </div>
   </footer>
+
+  <button class="chat-launcher" id="chat-launcher" type="button" aria-expanded="false" aria-controls="misslapa-chat">
+    <span class="chat-launcher-avatar" aria-hidden="true">ML</span>
+    <span>Ask Miss Lapa AI</span>
+  </button>
+
+  <section class="chat-panel" id="misslapa-chat" role="dialog" aria-labelledby="chat-title" aria-describedby="chat-description" hidden>
+    <header class="chat-header">
+      <div class="chat-identity">
+        <span class="chat-avatar" aria-hidden="true">ML</span>
+        <span class="chat-identity-copy">
+          <strong id="chat-title">Miss Lapa AI</strong>
+          <span id="chat-description"><span class="chat-online-dot"></span> Here to help</span>
+        </span>
+      </div>
+      <div class="chat-header-actions">
+        <button class="chat-icon-button" id="chat-new" type="button" aria-label="Start a new conversation" title="New conversation">＋</button>
+        <button class="chat-icon-button" id="chat-close" type="button" aria-label="Close chat" title="Close">×</button>
+      </div>
+    </header>
+
+    <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation"></div>
+    <div class="chat-suggestions" id="chat-suggestions" aria-label="Suggested prompts">
+      <button type="button">What can AI help with?</button>
+      <button type="button">Help me rewrite a paragraph</button>
+      <button type="button">Translate a short message</button>
+    </div>
+
+    <div class="chat-composer">
+      <div class="chat-tools" role="group" aria-label="Chat tools">
+        <button type="button" class="is-selected" data-chat-mode="chat" aria-pressed="true">Chat</button>
+        <button type="button" data-chat-mode="search" aria-pressed="false">Search web</button>
+        <button type="button" data-chat-mode="fetch" aria-pressed="false">Summarize URL</button>
+      </div>
+      <form id="chat-form">
+        <label class="visually-hidden" for="chat-input">Message Miss Lapa AI</label>
+        <textarea id="chat-input" name="message" rows="2" maxlength="2000" placeholder="Ask a question or request help…" required></textarea>
+        <div class="chat-submit-row">
+          <span class="chat-input-hint" id="chat-input-hint">Enter to send · Shift + Enter for a new line</span>
+          <button class="chat-send" id="chat-send" type="submit" aria-label="Send message" title="Send message">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9" /></svg>
+          </button>
+        </div>
+      </form>
+      <p class="chat-disclaimer">AI can make mistakes. Avoid sharing sensitive information.</p>
+    </div>
+  </section>
+  <script src="chatbot.js" defer></script>
 </body>
 </html>
