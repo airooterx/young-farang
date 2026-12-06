@@ -164,7 +164,13 @@ test("chat endpoint validates input and proxies Mistral streaming responses", as
     assert.equal(body.max_tokens, 600);
     assert.match(body.messages[0].content, /reply in the same language as the latest user message/i);
     assert.match(body.messages[0].content, /Miss Lapa AI/i);
-    assert.match(body.messages[0].content, /if asked directly about the provider, accurately state that the assistant uses Mistral AI/i);
+    assert.match(body.messages[0].content, /feminine-coded conversational voice/i);
+    assert.match(body.messages[0].content, /emoji-only messages, emoticons, slang/i);
+    assert.match(body.messages[0].content, /usually zero to two per reply/i);
+    assert.match(body.messages[0].content, /romance or playful flirting/i);
+    assert.match(body.messages[0].content, /strictly professional tone/i);
+    assert.match(body.messages[0].content, /never encourage exclusivity or dependency/i);
+    assert.match(body.messages[0].content, /if asked directly, accurately state that you use Mistral AI/i);
     assert.equal(body.messages.at(-1).content, "Hello");
     return mockStreamResponse();
   }, () => chat({
